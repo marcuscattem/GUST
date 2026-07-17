@@ -4,8 +4,8 @@ Documento tecnico para apoio a redacao de artigo cientifico sobre o desenvolvime
 
 Versao documentada: estado local com novo design, suporte a DICOM JPEG Lossless/JPEG Baseline, escala em JPEG convertido, poligonos editaveis, coordenadas do cursor, medidas editaveis e anotacao de texto
 Data do documento: 2026-07-08
-Repositorio/projeto: `aiUSG`
-Aplicacao publicada: https://marcuscattem.github.io/aiUSG/
+Repositorio/projeto: `GUST`
+Aplicacao publicada: https://marcuscattem.github.io/GUST/
 
 ## 1. Visao geral
 
