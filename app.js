@@ -15,6 +15,8 @@ const els = {
   bandColorEditor: document.querySelector("#bandColorEditor"),
   resetBandColorsButton: document.querySelector("#resetBandColorsButton"),
   disableRoiQuick: document.querySelector("#disableRoiQuick"),
+  useDecimalPoint: document.querySelector("#useDecimalPoint"),
+  decimalSeparatorNote: document.querySelector("#decimalSeparatorNote"),
   roiQuickPanel: document.querySelector("#roiQuickPanel"),
   roiQuickHandle: document.querySelector("#roiQuickHandle"),
   roiQuickContent: document.querySelector("#roiQuickContent"),
@@ -30,6 +32,17 @@ const els = {
   cancelTextAnnotationSecondaryButton: document.querySelector("#cancelTextAnnotationSecondaryButton"),
   moveTextAnnotationButton: document.querySelector("#moveTextAnnotationButton"),
   deleteTextAnnotationButton: document.querySelector("#deleteTextAnnotationButton"),
+  coordinateRectPanel: document.querySelector("#coordinateRectPanel"),
+  coordinateRectTitle: document.querySelector("#coordinateRectTitle"),
+  coordinateRectForm: document.querySelector("#coordinateRectForm"),
+  coordinateImageBounds: document.querySelector("#coordinateImageBounds"),
+  coordinateRectError: document.querySelector("#coordinateRectError"),
+  coordinateX1: document.querySelector("#coordinateX1"),
+  coordinateY1: document.querySelector("#coordinateY1"),
+  coordinateX2: document.querySelector("#coordinateX2"),
+  coordinateY2: document.querySelector("#coordinateY2"),
+  closeCoordinateRectButton: document.querySelector("#closeCoordinateRectButton"),
+  cancelCoordinateRectButton: document.querySelector("#cancelCoordinateRectButton"),
   exportBandsOption: document.querySelector("#exportBandsOption"),
   exportRoisOption: document.querySelector("#exportRoisOption"),
   exportHistogramOption: document.querySelector("#exportHistogramOption"),
@@ -93,6 +106,23 @@ const i18n = {
     selectEdit: "Selecionar, mover e editar",
     polygonTool: "Polígono: clique nos vértices e no primeiro ponto para fechar",
     polygonMeasureTool: "Área poligonal: clique nos vértices e no primeiro ponto para fechar",
+    coordinateRoiTool: "Retângulo ROI por coordenadas",
+    coordinateMeasureTool: "Área retangular por coordenadas",
+    coordinateRectangleRoi: "ROI retangular por coordenadas",
+    coordinateRectangleMeasure: "Medida retangular por coordenadas",
+    coordinateX1: "X inicial",
+    coordinateY1: "Y inicial",
+    coordinateX2: "X final",
+    coordinateY2: "Y final",
+    coordinateBounds: "Imagem: X de 0 a {width} e Y de 0 a {height}.",
+    coordinateRequired: "Preencha as quatro coordenadas com números válidos.",
+    coordinateOutside: "As coordenadas devem estar dentro dos limites da imagem.",
+    coordinateAreaRequired: "Os pontos devem formar um retângulo com largura e altura.",
+    createRectangle: "Criar retângulo",
+    numberFormat: "Formato numérico",
+    useDecimalPoint: "Usar ponto como separador decimal",
+    commaDecimalNote: "A vírgula é o separador decimal. Não há separador de milhar.",
+    pointDecimalNote: "O ponto é o separador decimal. Não há separador de milhar.",
     bandSettings: "Configurar bandas",
     customBandStep: "Segmentação",
     resetBandColors: "Restaurar cores",
@@ -173,6 +203,23 @@ const i18n = {
     selectEdit: "Select, move, and edit",
     polygonTool: "Polygon: click the vertices, then the first point to close",
     polygonMeasureTool: "Polygon area: click the vertices, then the first point to close",
+    coordinateRoiTool: "ROI rectangle by coordinates",
+    coordinateMeasureTool: "Rectangular area by coordinates",
+    coordinateRectangleRoi: "ROI rectangle by coordinates",
+    coordinateRectangleMeasure: "Measurement rectangle by coordinates",
+    coordinateX1: "Initial X",
+    coordinateY1: "Initial Y",
+    coordinateX2: "Final X",
+    coordinateY2: "Final Y",
+    coordinateBounds: "Image: X from 0 to {width} and Y from 0 to {height}.",
+    coordinateRequired: "Enter four valid numeric coordinates.",
+    coordinateOutside: "Coordinates must be within the image boundaries.",
+    coordinateAreaRequired: "The points must form a rectangle with width and height.",
+    createRectangle: "Create rectangle",
+    numberFormat: "Number format",
+    useDecimalPoint: "Use a decimal point",
+    commaDecimalNote: "The comma is the decimal separator. Thousands are not grouped.",
+    pointDecimalNote: "The point is the decimal separator. Thousands are not grouped.",
     bandSettings: "Band settings",
     customBandStep: "Segmentation",
     resetBandColors: "Reset colors",
@@ -253,6 +300,23 @@ const i18n = {
     selectEdit: "Seleccionar, mover y editar",
     polygonTool: "Polígono: haga clic en los vértices y en el primer punto para cerrar",
     polygonMeasureTool: "Área poligonal: haga clic en los vértices y en el primer punto para cerrar",
+    coordinateRoiTool: "Rectángulo ROI por coordenadas",
+    coordinateMeasureTool: "Área rectangular por coordenadas",
+    coordinateRectangleRoi: "ROI rectangular por coordenadas",
+    coordinateRectangleMeasure: "Medida rectangular por coordenadas",
+    coordinateX1: "X inicial",
+    coordinateY1: "Y inicial",
+    coordinateX2: "X final",
+    coordinateY2: "Y final",
+    coordinateBounds: "Imagen: X de 0 a {width} e Y de 0 a {height}.",
+    coordinateRequired: "Introduzca cuatro coordenadas numéricas válidas.",
+    coordinateOutside: "Las coordenadas deben estar dentro de los límites de la imagen.",
+    coordinateAreaRequired: "Los puntos deben formar un rectángulo con ancho y alto.",
+    createRectangle: "Crear rectángulo",
+    numberFormat: "Formato numérico",
+    useDecimalPoint: "Usar punto como separador decimal",
+    commaDecimalNote: "La coma es el separador decimal. No se agrupan los millares.",
+    pointDecimalNote: "El punto es el separador decimal. No se agrupan los millares.",
     bandSettings: "Configurar bandas",
     customBandStep: "Segmentación",
     resetBandColors: "Restaurar colores",
@@ -343,6 +407,8 @@ const state = {
   activeTool: "pan",
   language: "pt",
   measureUnit: "px",
+  decimalSeparator: localStorage.getItem("gust-decimal-separator") === "." ? "." : ",",
+  coordinateRectKind: null,
   pixelSpacingMm: 1,
   bandMode: 50,
   customBandStep: null,
@@ -400,15 +466,24 @@ function currentBandColor(index) {
 
 function formatNumber(value, digits = 1) {
   if (!Number.isFinite(value)) return "-";
-  return value.toLocaleString("pt-BR", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
+  const fixed = Number(value).toFixed(digits);
+  return state.decimalSeparator === "," ? fixed.replace(".", ",") : fixed;
 }
 
 function formatInteger(value) {
   if (!Number.isFinite(value)) return "-";
-  return Math.round(value).toLocaleString("pt-BR");
+  return String(Math.round(value));
+}
+
+function parseLocalizedNumber(value) {
+  const normalized = String(value ?? "").trim().replace(",", ".");
+  if (!normalized) return NaN;
+  return Number(normalized);
+}
+
+function formatExportNumber(value, digits) {
+  if (!Number.isFinite(value)) return "";
+  return formatNumber(value, digits);
 }
 
 function syncActiveImage() {
@@ -648,7 +723,7 @@ function draw() {
 
 function drawSelectionHandles(kind, shape) {
   const handles = shapeHandles(kind, shape);
-  const size = Math.max(3.5 / state.view.scale, 1.75);
+  const size = Math.max(2.25 / state.view.scale, 1.25);
   ctx.save();
   ctx.fillStyle = "#ffffff";
   ctx.strokeStyle = "#111827";
@@ -2226,6 +2301,93 @@ function finishMeasurement(measurement) {
   draw();
 }
 
+function coordinateText(key, replacements = {}) {
+  return Object.entries(replacements).reduce(
+    (text, [name, value]) => text.replace(`{${name}}`, value),
+    t(key),
+  );
+}
+
+function openCoordinateRectPanel(kind) {
+  if (!state.image) return;
+  state.coordinateRectKind = kind;
+  els.coordinateRectError.textContent = "";
+  els.coordinateRectForm.reset();
+  els.coordinateRectPanel.classList.remove("hidden");
+  updateCoordinateRectPanel();
+  window.requestAnimationFrame(() => els.coordinateX1.focus());
+}
+
+function closeCoordinateRectPanel() {
+  state.coordinateRectKind = null;
+  els.coordinateRectError.textContent = "";
+  els.coordinateRectPanel.classList.add("hidden");
+  if (["rect-coordinates", "measure-rect-coordinates"].includes(state.activeTool)) {
+    state.activeTool = "pan";
+  }
+  updateUi();
+  draw();
+}
+
+function updateCoordinateRectPanel() {
+  if (!state.coordinateRectKind || !state.image) {
+    els.coordinateRectPanel.classList.add("hidden");
+    return;
+  }
+  const isRoi = state.coordinateRectKind === "roi";
+  els.coordinateRectTitle.textContent = t(isRoi ? "coordinateRectangleRoi" : "coordinateRectangleMeasure");
+  els.coordinateImageBounds.textContent = coordinateText("coordinateBounds", {
+    width: state.image.width,
+    height: state.image.height,
+  });
+  els.coordinateRectPanel.classList.remove("hidden");
+}
+
+function createRectangleFromCoordinates(event) {
+  event.preventDefault();
+  if (!state.image || !state.coordinateRectKind) return;
+  const values = [
+    parseLocalizedNumber(els.coordinateX1.value),
+    parseLocalizedNumber(els.coordinateY1.value),
+    parseLocalizedNumber(els.coordinateX2.value),
+    parseLocalizedNumber(els.coordinateY2.value),
+  ];
+  if (values.some((value) => !Number.isFinite(value))) {
+    els.coordinateRectError.textContent = t("coordinateRequired");
+    return;
+  }
+  const [x1, y1, x2, y2] = values;
+  if (
+    x1 < 0 ||
+    x1 > state.image.width ||
+    x2 < 0 ||
+    x2 > state.image.width ||
+    y1 < 0 ||
+    y1 > state.image.height ||
+    y2 < 0 ||
+    y2 > state.image.height
+  ) {
+    els.coordinateRectError.textContent = t("coordinateOutside");
+    return;
+  }
+  if (Math.abs(x2 - x1) < 2 || Math.abs(y2 - y1) < 2) {
+    els.coordinateRectError.textContent = t("coordinateAreaRequired");
+    return;
+  }
+
+  const kind = state.coordinateRectKind;
+  state.coordinateRectKind = null;
+  els.coordinateRectPanel.classList.add("hidden");
+  if (kind === "roi") {
+    finishRoi(createRoi("rect", { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }));
+  } else {
+    finishMeasurement(createMeasurement("area-rect", { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }));
+  }
+  state.activeTool = "pan";
+  updateUi();
+  draw();
+}
+
 function finishAnnotation(annotation) {
   if (!state.image || !annotation.text.trim()) return;
   clampShapeToImage(annotation);
@@ -2594,7 +2756,7 @@ function shapeHandles(kind, shape) {
 }
 
 function hitSelectionHandle(point) {
-  const tolerance = Math.max(8 / state.view.scale, 3);
+  const tolerance = Math.max(5 / state.view.scale, 2.5);
   const candidates = selectedEditableShapes();
   for (const candidate of candidates) {
     const handles = shapeHandles(candidate.kind, candidate.shape);
@@ -2871,7 +3033,10 @@ function updateUi() {
   els.pickColorButton.textContent = state.pickingIgnoreColor ? t("pickingColor") : t("pickColor");
   els.customBandStep.value = state.customBandStep || "";
   els.disableRoiQuick.checked = !state.autoRoiPopup;
+  els.useDecimalPoint.checked = state.decimalSeparator === ".";
+  els.decimalSeparatorNote.textContent = t(state.decimalSeparator === "." ? "pointDecimalNote" : "commaDecimalNote");
   els.bandSettingsPanel.classList.toggle("hidden", !state.bandSettingsOpen);
+  updateCoordinateRectPanel();
   updateCoordinateReadout();
 
   els.toolButtons.forEach((button) => {
@@ -3230,14 +3395,14 @@ function exportCsv() {
         roi.type,
         roi.analysis.total,
         roi.analysis.ignored || 0,
-        roi.analysis.mean.toFixed(3),
+        formatExportNumber(roi.analysis.mean, 3),
         roi.analysis.median,
-        roi.analysis.sd.toFixed(3),
+        formatExportNumber(roi.analysis.sd, 3),
         roi.analysis.min,
         roi.analysis.max,
         band.label,
         band.pixels,
-        band.percent.toFixed(4),
+        formatExportNumber(band.percent, 4),
       ]);
     });
   });
@@ -3279,7 +3444,7 @@ function exportHistogramCsv() {
         total,
         pixelValue,
         count,
-        total ? ((count / total) * 100).toFixed(6) : "0.000000",
+        formatExportNumber(total ? (count / total) * 100 : 0, 6),
       ]);
     }
   });
@@ -3319,12 +3484,12 @@ function exportMeasurementsCsv() {
       image.source,
       measurement.label,
       measurement.type,
-      measurementBaseValue(measurement).toFixed(6),
-      display.value.toFixed(6),
+      formatExportNumber(measurementBaseValue(measurement), 6),
+      formatExportNumber(display.value, 6),
       display.unit,
-      spacing,
-      image.pixelSpacingXmm || "",
-      image.pixelSpacingYmm || "",
+      formatExportNumber(spacing, 6),
+      Number.isFinite(image.pixelSpacingXmm) ? formatExportNumber(image.pixelSpacingXmm, 6) : "",
+      Number.isFinite(image.pixelSpacingYmm) ? formatExportNumber(image.pixelSpacingYmm, 6) : "",
       image.scaleSource || "",
     ]);
   });
@@ -3433,7 +3598,7 @@ function appendEiBandTable(rows, analysis, bands) {
   const pixelsByBand = bands.map((band) => bandPixelCount(analysis.hist, band));
   rows.push(["Total", ...bands.map((band) => `${band.start}-${band.end}`)]);
   rows.push([analysis.total, ...pixelsByBand]);
-  rows.push(["%", ...pixelsByBand.map((pixels) => (analysis.total ? roundForSheet((pixels / analysis.total) * 100, 2) : 0))]);
+  rows.push(["%", ...pixelsByBand.map((pixels) => roundForSheet(analysis.total ? (pixels / analysis.total) * 100 : 0, 2))]);
   if (analysis.ignored) rows.push(["Ignorados", analysis.ignored]);
 }
 
@@ -3495,7 +3660,7 @@ function buildHistogramRows() {
         total,
         pixelValue,
         count,
-        total ? roundForSheet((count / total) * 100, 6) : 0,
+        roundForSheet(total ? (count / total) * 100 : 0, 6),
       ]);
     }
   });
@@ -3533,9 +3698,9 @@ function buildMeasurementRows() {
       roundForSheet(measurementBaseValue(measurement), 6),
       roundForSheet(display.value, 6),
       display.unit,
-      spacing,
-      image.pixelSpacingXmm || "",
-      image.pixelSpacingYmm || "",
+      roundForSheet(spacing, 6),
+      Number.isFinite(image.pixelSpacingXmm) ? roundForSheet(image.pixelSpacingXmm, 6) : "",
+      Number.isFinite(image.pixelSpacingYmm) ? roundForSheet(image.pixelSpacingYmm, 6) : "",
       image.scaleSource || "",
     ]);
   });
@@ -3544,7 +3709,7 @@ function buildMeasurementRows() {
 
 function roundForSheet(value, digits) {
   if (!Number.isFinite(value)) return "";
-  return Number(value.toFixed(digits));
+  return formatExportNumber(value, digits);
 }
 
 function buildXlsx(sheets) {
@@ -3739,6 +3904,12 @@ els.measureUnit.addEventListener("change", () => {
   state.measureUnit = els.measureUnit.value;
   updateUi();
 });
+els.useDecimalPoint.addEventListener("change", () => {
+  state.decimalSeparator = els.useDecimalPoint.checked ? "." : ",";
+  localStorage.setItem("gust-decimal-separator", state.decimalSeparator);
+  updateUi();
+  draw();
+});
 els.pixelSpacing.addEventListener("change", () => {
   state.pixelSpacingMm = Math.max(0.0001, Number(els.pixelSpacing.value) || 1);
   if (state.image) {
@@ -3846,6 +4017,14 @@ els.toolButtons.forEach((button) => {
     }
     state.activeTool = nextTool;
     if (state.activeTool !== "text") closeTextAnnotationEditor();
+    if (nextTool === "rect-coordinates") {
+      openCoordinateRectPanel("roi");
+    } else if (nextTool === "measure-rect-coordinates") {
+      openCoordinateRectPanel("measurement");
+    } else if (state.coordinateRectKind) {
+      closeCoordinateRectPanel();
+      return;
+    }
     updateUi();
     draw();
   });
@@ -3924,6 +4103,9 @@ els.exportExcelButton.addEventListener("click", exportExcel);
 els.applyTextAnnotationButton?.addEventListener("click", applyPendingTextAnnotation);
 els.cancelTextAnnotationButton?.addEventListener("click", closeTextAnnotationEditor);
 els.cancelTextAnnotationSecondaryButton?.addEventListener("click", closeTextAnnotationEditor);
+els.coordinateRectForm?.addEventListener("submit", createRectangleFromCoordinates);
+els.closeCoordinateRectButton?.addEventListener("click", closeCoordinateRectPanel);
+els.cancelCoordinateRectButton?.addEventListener("click", closeCoordinateRectPanel);
 els.moveTextAnnotationButton?.addEventListener("click", () => {
   const annotation = selectedAnnotation();
   if (!annotation) return;

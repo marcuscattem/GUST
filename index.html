@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>GUST</title>
-    <link rel="stylesheet" href="./styles.css?v=20260716-design" />
+    <link rel="stylesheet" href="./styles.css?v=20260724-coordinates" />
   </head>
   <body>
     <div class="app-shell">
@@ -115,6 +115,14 @@
                 <input id="disableRoiQuick" type="checkbox" />
                 <span data-i18n="disableRoiQuick">Desativar ROI rápido</span>
               </label>
+
+              <div class="menu-divider"></div>
+
+              <div class="menu-label" data-i18n="numberFormat">Formato numérico</div>
+              <label class="check-row">
+                <input id="useDecimalPoint" type="checkbox" />
+                <span data-i18n="useDecimalPoint">Usar ponto como separador decimal</span>
+              </label>
             </div>
           </div>
         </div>
@@ -145,6 +153,9 @@
           <button class="tool-button" data-tool="polygon" type="button" title="Polígono: clique nos vértices e no primeiro ponto para fechar" data-i18n-title="polygonTool">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17L8 6l10 3 1 9-9 2z"/><circle cx="5" cy="17" r="1.25" fill="currentColor" stroke="none"/><circle cx="8" cy="6" r="1.25" fill="currentColor" stroke="none"/><circle cx="18" cy="9" r="1.25" fill="currentColor" stroke="none"/></svg>
           </button>
+          <button class="tool-button" data-tool="rect-coordinates" type="button" title="Retângulo por coordenadas" data-i18n-title="coordinateRoiTool">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"/><path d="M2.5 20.5h6M5.5 17.5v6M15.5 2.5h6M18.5-.5v6"/></svg>
+          </button>
 
           <span class="rail-sep"></span>
           <span class="rail-label">MED</span>
@@ -169,6 +180,9 @@
           </button>
           <button class="tool-button" data-tool="measure-polygon" type="button" title="Área poligonal: clique nos vértices e no primeiro ponto para fechar" data-i18n-title="polygonMeasureTool">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17L8 6l10 3 1 9-9 2z"/><circle cx="5" cy="17" r="1.25" fill="currentColor" stroke="none"/><circle cx="8" cy="6" r="1.25" fill="currentColor" stroke="none"/><circle cx="18" cy="9" r="1.25" fill="currentColor" stroke="none"/></svg>
+          </button>
+          <button class="tool-button" data-tool="measure-rect-coordinates" type="button" title="Área retangular por coordenadas" data-i18n-title="coordinateMeasureTool">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2.5" stroke-linecap="round"><rect x="4" y="6" width="16" height="12" rx="1"/><path d="M2.5 20.5h6M5.5 17.5v6M15.5 2.5h6M18.5-.5v6" stroke-dasharray="none"/></svg>
           </button>
 
           <span class="rail-sep"></span>
@@ -252,6 +266,7 @@
                 <dd id="metricPatientPixels">-</dd>
               </div>
             </dl>
+            <p id="decimalSeparatorNote" class="decimal-separator-note">A vírgula é o separador decimal. Não há separador de milhar.</p>
           </section>
 
           <section class="panel-section metrics">
@@ -358,10 +373,43 @@
           </div>
         </div>
       </div>
+
+      <div id="coordinateRectPanel" class="floating-panel coordinate-rect-panel hidden" role="dialog" aria-modal="true" aria-labelledby="coordinateRectTitle">
+        <div class="floating-head">
+          <strong id="coordinateRectTitle">Retângulo por coordenadas</strong>
+          <button id="closeCoordinateRectButton" type="button" title="Fechar">×</button>
+        </div>
+        <form id="coordinateRectForm" class="coordinate-rect-body">
+          <p id="coordinateImageBounds" class="coordinate-help"></p>
+          <div class="coordinate-grid">
+            <label>
+              <span data-i18n="coordinateX1">X inicial</span>
+              <input id="coordinateX1" type="text" inputmode="decimal" autocomplete="off" required />
+            </label>
+            <label>
+              <span data-i18n="coordinateY1">Y inicial</span>
+              <input id="coordinateY1" type="text" inputmode="decimal" autocomplete="off" required />
+            </label>
+            <label>
+              <span data-i18n="coordinateX2">X final</span>
+              <input id="coordinateX2" type="text" inputmode="decimal" autocomplete="off" required />
+            </label>
+            <label>
+              <span data-i18n="coordinateY2">Y final</span>
+              <input id="coordinateY2" type="text" inputmode="decimal" autocomplete="off" required />
+            </label>
+          </div>
+          <p id="coordinateRectError" class="coordinate-error" role="alert"></p>
+          <div class="coordinate-actions">
+            <button id="cancelCoordinateRectButton" type="button" data-i18n="cancelText">Cancelar</button>
+            <button class="primary-button" type="submit" data-i18n="createRectangle">Criar retângulo</button>
+          </div>
+        </form>
+      </div>
     </div>
 
     <script src="./vendor/jpeg-lossless-decoder-js-2.1.2.global.js"></script>
-    <script src="./app.js?v=20260716-design"></script>
+    <script src="./app.js?v=20260724-coordinates"></script>
     <script>
       // Menus suspensos da barra superior (UI apenas — independente do app.js)
       (function () {

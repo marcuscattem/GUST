@@ -745,6 +745,73 @@ input[type="number"]:focus,
   z-index: 35;
 }
 
+.coordinate-rect-panel {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(340px, calc(100vw - 24px));
+  z-index: 40;
+}
+
+.coordinate-rect-body {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.coordinate-help,
+.coordinate-error {
+  font-size: 11px;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.coordinate-help {
+  color: var(--muted-strong);
+}
+
+.coordinate-error {
+  color: var(--danger);
+  min-height: 16px;
+}
+
+.coordinate-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.coordinate-grid label {
+  color: var(--muted-strong);
+  display: grid;
+  font-size: 11px;
+  font-weight: 700;
+  gap: 5px;
+}
+
+.coordinate-grid input {
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  font: 13px var(--mono);
+  height: 36px;
+  padding: 0 9px;
+  width: 100%;
+}
+
+.coordinate-grid input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(24, 154, 112, 0.15);
+  outline: none;
+}
+
+.coordinate-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
 .text-editor-body {
   display: grid;
   gap: 10px;
@@ -1059,6 +1126,15 @@ input[type="number"]:focus,
   font-weight: 600;
   margin: 0;
   text-align: right;
+}
+
+.decimal-separator-note {
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+  margin: 5px 0 0;
+  padding-top: 9px;
 }
 
 /* ---------- charts ---------- */
