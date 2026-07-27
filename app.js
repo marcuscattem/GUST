@@ -7,6 +7,7 @@ const els = {
   openFileButton: document.querySelector("#openFileButton"),
   demoButton: document.querySelector("#demoButton"),
   undoButton: document.querySelector("#undoButton"),
+  redoButton: document.querySelector("#redoButton"),
   exportExcelButton: document.querySelector("#exportExcelButton"),
   bandSettingsButton: document.querySelector("#bandSettingsButton"),
   bandSettingsPanel: document.querySelector("#bandSettingsPanel"),
@@ -102,7 +103,9 @@ const transferSyntaxNames = {
 const i18n = {
   pt: {
     openImage: "Abrir imagem",
+    manual: "Manual",
     undo: "Desfazer",
+    redo: "Refazer",
     selectEdit: "Selecionar, mover e editar",
     polygonTool: "Polígono: clique nos vértices e no primeiro ponto para fechar",
     polygonMeasureTool: "Área poligonal: clique nos vértices e no primeiro ponto para fechar",
@@ -199,7 +202,9 @@ const i18n = {
   },
   en: {
     openImage: "Open image",
+    manual: "Manual",
     undo: "Undo",
+    redo: "Redo",
     selectEdit: "Select, move, and edit",
     polygonTool: "Polygon: click the vertices, then the first point to close",
     polygonMeasureTool: "Polygon area: click the vertices, then the first point to close",
@@ -296,7 +301,9 @@ const i18n = {
   },
   es: {
     openImage: "Abrir imagen",
+    manual: "Manual",
     undo: "Deshacer",
+    redo: "Rehacer",
     selectEdit: "Seleccionar, mover y editar",
     polygonTool: "Polígono: haga clic en los vértices y en el primer punto para cerrar",
     polygonMeasureTool: "Área poligonal: haga clic en los vértices y en el primer punto para cerrar",
@@ -431,6 +438,7 @@ const state = {
   pendingTextPoint: null,
   editingTextId: null,
   undoStack: [],
+  redoStack: [],
   pointer: null,
 };
 
@@ -591,7 +599,8 @@ function snapshotState() {
 function pushUndo() {
   state.undoStack.push(snapshotState());
   if (state.undoStack.length > 80) state.undoStack.shift();
-  updateUndoButton();
+  state.redoStack = [];
+  updateHistoryButtons();
 }
 
 function restoreSnapshot(snapshot) {
@@ -629,12 +638,24 @@ function restoreSnapshot(snapshot) {
 function undoLast() {
   const snapshot = state.undoStack.pop();
   if (!snapshot) return;
+  state.redoStack.push(snapshotState());
+  if (state.redoStack.length > 80) state.redoStack.shift();
   restoreSnapshot(snapshot);
-  updateUndoButton();
+  updateHistoryButtons();
 }
 
-function updateUndoButton() {
+function redoLast() {
+  const snapshot = state.redoStack.pop();
+  if (!snapshot) return;
+  state.undoStack.push(snapshotState());
+  if (state.undoStack.length > 80) state.undoStack.shift();
+  restoreSnapshot(snapshot);
+  updateHistoryButtons();
+}
+
+function updateHistoryButtons() {
   if (els.undoButton) els.undoButton.disabled = state.undoStack.length === 0;
+  if (els.redoButton) els.redoButton.disabled = state.redoStack.length === 0;
 }
 
 function resizeViewer() {
@@ -3024,7 +3045,7 @@ function updateUi() {
   els.exportExcelButton.disabled = !hasExcelExportData();
   els.deleteRoiButton.disabled = !selectedRoi();
   els.deleteMeasureButton.disabled = !selectedMeasurement();
-  updateUndoButton();
+  updateHistoryButtons();
   els.languageSelect.value = state.language;
   els.measureUnit.value = state.measureUnit;
   els.pixelSpacing.value = state.pixelSpacingMm;
@@ -3333,7 +3354,6 @@ function renderHistogram() {
     histCtx.stroke();
     histCtx.fillText(String(value), x, displayHeight - 5);
   }
-  histCtx.fillText("255", pad + chartWidth, displayHeight - 5);
   histCtx.textAlign = "start";
 }
 
@@ -4095,6 +4115,7 @@ els.deleteMeasureButton.addEventListener("click", () => {
 });
 
 els.undoButton.addEventListener("click", undoLast);
+els.redoButton.addEventListener("click", redoLast);
 els.exportExcelButton.addEventListener("click", exportExcel);
 [els.exportBandsOption, els.exportRoisOption, els.exportHistogramOption, els.exportMeasurementsOption].forEach((input) => {
   input.addEventListener("change", updateUi);
@@ -4400,6 +4421,16 @@ window.addEventListener("keydown", (event) => {
     state.polygonDraft = null;
     state.angleDraft = null;
     draw();
+    return;
+  }
+  if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "z") {
+    event.preventDefault();
+    redoLast();
+    return;
+  }
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "y") {
+    event.preventDefault();
+    redoLast();
     return;
   }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {

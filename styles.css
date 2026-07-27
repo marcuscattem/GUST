@@ -109,7 +109,7 @@ button:disabled {
 /* ---------- shell ---------- */
 .app-shell {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100vh;
   min-height: 100vh;
   overflow: hidden;
@@ -209,6 +209,29 @@ h2 {
   justify-content: center;
   padding: 0 7px;
   white-space: nowrap;
+}
+
+.manual-button {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted-strong);
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 6px;
+  height: 32px;
+  justify-content: center;
+  padding: 0 10px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.manual-button:hover {
+  background: #f5faf7;
+  border-color: #c6d8cd;
+  color: var(--accent-ink);
 }
 
 .brand-text {
@@ -326,6 +349,27 @@ h2 {
   grid-template-columns: 60px 252px minmax(360px, 1fr) 360px;
   min-height: 0;
   height: 100%;
+}
+
+.app-footer {
+  align-items: center;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  display: flex;
+  font-size: 10.5px;
+  gap: 7px;
+  justify-content: center;
+  letter-spacing: 0.2px;
+  min-height: 26px;
+  padding: 4px 12px;
+}
+
+.app-footer strong {
+  color: var(--muted-strong);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
 }
 
 /* ---------- tool rail ---------- */
