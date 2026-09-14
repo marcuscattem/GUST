@@ -700,6 +700,15 @@ function pointerPoint(event) {
   };
 }
 
+function isCoarsePointer(pointerType) {
+  return pointerType === "touch";
+}
+
+function interactionTolerance(screenPixels, minimumImagePixels, pointerType = "mouse") {
+  const touchMultiplier = isCoarsePointer(pointerType) ? 2.4 : 1;
+  return Math.max((screenPixels * touchMultiplier) / state.view.scale, minimumImagePixels);
+}
+
 function updateCoordinateReadout(point = state.cursorImage) {
   if (!els.cursorCoordinates) return;
   const inside =
@@ -2674,7 +2683,7 @@ function isPolygonTool(tool) {
   return tool === "polygon" || tool === "measure-polygon";
 }
 
-function handlePolygonClick(point) {
+function handlePolygonClick(point, pointerType = "mouse") {
   const kind = state.activeTool === "polygon" ? "roi" : "measurement";
   if (!state.polygonDraft || state.polygonDraft.kind !== kind) {
     const color = kind === "roi"
@@ -2689,7 +2698,7 @@ function handlePolygonClick(point) {
   }
 
   const { shape } = state.polygonDraft;
-  const closeTolerance = Math.max(10 / state.view.scale, 3);
+  const closeTolerance = interactionTolerance(10, 3, pointerType);
   if (pointDistance(point, shape.points[0]) <= closeTolerance) {
     if (shape.points.length >= 3) {
       state.polygonDraft = null;
@@ -2776,8 +2785,8 @@ function shapeHandles(kind, shape) {
   ];
 }
 
-function hitSelectionHandle(point) {
-  const tolerance = Math.max(5 / state.view.scale, 2.5);
+function hitSelectionHandle(point, pointerType = "mouse") {
+  const tolerance = interactionTolerance(5, 2.5, pointerType);
   const candidates = selectedEditableShapes();
   for (const candidate of candidates) {
     const handles = shapeHandles(candidate.kind, candidate.shape);
@@ -2801,17 +2810,17 @@ function selectedEditableShapes() {
   return shapes;
 }
 
-function hitEditableShape(point) {
+function hitEditableShape(point, pointerType = "mouse") {
   const shapes = [
     ...state.annotations.map((shape) => ({ kind: "text", shape })).reverse(),
     ...state.measurements.map((shape) => ({ kind: "measurement", shape })).reverse(),
     ...state.rois.map((shape) => ({ kind: "roi", shape })).reverse(),
   ];
-  return shapes.find((candidate) => isEditableShape(candidate.kind, candidate.shape) && containsEditableShape(candidate.kind, candidate.shape, point)) || null;
+  return shapes.find((candidate) => isEditableShape(candidate.kind, candidate.shape) && containsEditableShape(candidate.kind, candidate.shape, point, pointerType)) || null;
 }
 
-function containsEditableShape(kind, shape, point) {
-  const tolerance = Math.max(7 / state.view.scale, 3);
+function containsEditableShape(kind, shape, point, pointerType = "mouse") {
+  const tolerance = interactionTolerance(7, 3, pointerType);
   if (kind === "text") {
     const bounds = annotationBounds(shape);
     return point.x >= bounds.x0 - tolerance && point.x <= bounds.x1 + tolerance && point.y >= bounds.y0 - tolerance && point.y <= bounds.y1 + tolerance;
@@ -4096,7 +4105,7 @@ els.deleteRoiButton.addEventListener("click", () => {
   pushUndo();
   const index = state.rois.findIndex((item) => item.id === roi.id);
   if (index >= 0) state.rois.splice(index, 1);
-  state.selectedId = state.rois.at(-1)?.id || null;
+  state.selectedId = state.rois[state.rois.length - 1]?.id || null;
   if (state.image) state.image.selectedId = state.selectedId;
   updateUi();
   draw();
@@ -4108,7 +4117,7 @@ els.deleteMeasureButton.addEventListener("click", () => {
   pushUndo();
   const index = state.measurements.findIndex((item) => item.id === measurement.id);
   if (index >= 0) state.measurements.splice(index, 1);
-  state.selectedMeasureId = state.measurements.at(-1)?.id || null;
+  state.selectedMeasureId = state.measurements[state.measurements.length - 1]?.id || null;
   if (state.image) state.image.selectedMeasureId = state.selectedMeasureId;
   updateUi();
   draw();
@@ -4148,8 +4157,11 @@ els.textAnnotationInput?.addEventListener("keydown", (event) => {
 
 els.viewer.addEventListener("pointerdown", (event) => {
   if (!state.image) return;
+  if (event.isPrimary === false) return;
+  if (event.cancelable && event.pointerType !== "mouse") event.preventDefault();
   const screen = pointerPoint(event);
   const image = screenToImage(screen);
+  const pointerType = event.pointerType || "mouse";
 
   if (state.pickingIgnoreColor) {
     sampleIgnoredColor(image);
@@ -4160,7 +4172,7 @@ els.viewer.addEventListener("pointerdown", (event) => {
   }
 
   if (state.activeTool === "text") {
-    const textHit = hitEditableShape(image);
+    const textHit = hitEditableShape(image, pointerType);
     if (textHit?.kind === "text") {
       selectShape(textHit.kind, textHit.shape);
       updateUi();
@@ -4173,15 +4185,15 @@ els.viewer.addEventListener("pointerdown", (event) => {
   }
 
   if (isPolygonTool(state.activeTool)) {
-    handlePolygonClick(clampPointToImage(image));
+    handlePolygonClick(clampPointToImage(image), pointerType);
     return;
   }
 
   els.viewer.setPointerCapture(event.pointerId);
-  state.pointer = { screen, image, view: { ...state.view } };
+  state.pointer = { pointerId: event.pointerId, pointerType, screen, image, view: { ...state.view } };
 
   if (state.activeTool === "pan") {
-    const handleHit = hitSelectionHandle(image);
+    const handleHit = hitSelectionHandle(image, pointerType);
     if (handleHit) {
       pushUndo();
       state.editing = {
@@ -4195,7 +4207,7 @@ els.viewer.addEventListener("pointerdown", (event) => {
       };
       return;
     }
-    const shapeHit = hitEditableShape(image);
+    const shapeHit = hitEditableShape(image, pointerType);
     if (shapeHit) {
       selectShape(shapeHit.kind, shapeHit.shape);
       pushUndo();
@@ -4280,6 +4292,9 @@ els.viewer.addEventListener("pointerdown", (event) => {
 
 els.viewer.addEventListener("pointermove", (event) => {
   if (!state.image) return;
+  if (event.isPrimary === false) return;
+  if (state.pointer && event.pointerId !== state.pointer.pointerId) return;
+  if (event.cancelable && event.pointerType !== "mouse") event.preventDefault();
   const screen = pointerPoint(event);
   const image = screenToImage(screen);
   state.cursorImage = image;
@@ -4333,7 +4348,7 @@ els.viewer.addEventListener("pointermove", (event) => {
   } else if (roi?.type === "circle" && !state.drawing.fixed) {
     roi.r = Math.min(Math.hypot(boundedImage.x - roi.cx, boundedImage.y - roi.cy), maxCircleRadius(roi.cx, roi.cy));
   } else if (roi?.type === "freehand") {
-    const last = roi.points.at(-1);
+    const last = roi.points[roi.points.length - 1];
     if (!last || Math.hypot(boundedImage.x - last.x, boundedImage.y - last.y) >= 1.5) {
       roi.points.push(boundedImage);
     }
@@ -4345,7 +4360,7 @@ els.viewer.addEventListener("pointermove", (event) => {
   } else if (measurement?.type === "area-circle") {
     measurement.r = Math.min(Math.hypot(boundedImage.x - measurement.cx, boundedImage.y - measurement.cy), maxCircleRadius(measurement.cx, measurement.cy));
   } else if (measurement?.type === "area-free") {
-    const last = measurement.points.at(-1);
+    const last = measurement.points[measurement.points.length - 1];
     if (!last || Math.hypot(boundedImage.x - last.x, boundedImage.y - last.y) >= 1.5) {
       measurement.points.push(boundedImage);
     }
@@ -4356,7 +4371,9 @@ els.viewer.addEventListener("pointermove", (event) => {
 
 els.viewer.addEventListener("pointerup", (event) => {
   if (!state.pointer) return;
-  els.viewer.releasePointerCapture(event.pointerId);
+  if (event.pointerId !== state.pointer.pointerId) return;
+  if (event.cancelable && event.pointerType !== "mouse") event.preventDefault();
+  if (els.viewer.hasPointerCapture(event.pointerId)) els.viewer.releasePointerCapture(event.pointerId);
 
   if (state.editing) {
     const target = editableTarget(state.editing.kind, state.editing.id);
@@ -4386,6 +4403,10 @@ els.viewer.addEventListener("pointercancel", () => {
   state.editing = null;
   state.pointer = null;
   draw();
+});
+
+els.viewer.addEventListener("contextmenu", (event) => {
+  if (event.pointerType === "touch" || event.pointerType === "pen") event.preventDefault();
 });
 
 els.viewer.addEventListener("pointerleave", () => {
@@ -4448,12 +4469,12 @@ window.addEventListener("keydown", (event) => {
   if (roi) {
     const index = state.rois.findIndex((item) => item.id === roi.id);
     if (index >= 0) state.rois.splice(index, 1);
-    state.selectedId = state.rois.at(-1)?.id || null;
+    state.selectedId = state.rois[state.rois.length - 1]?.id || null;
     if (state.image) state.image.selectedId = state.selectedId;
   } else if (measurement) {
     const index = state.measurements.findIndex((item) => item.id === measurement.id);
     if (index >= 0) state.measurements.splice(index, 1);
-    state.selectedMeasureId = state.measurements.at(-1)?.id || null;
+    state.selectedMeasureId = state.measurements[state.measurements.length - 1]?.id || null;
     if (state.image) state.image.selectedMeasureId = state.selectedMeasureId;
   } else if (annotation) {
     const index = state.annotations.findIndex((item) => item.id === annotation.id);

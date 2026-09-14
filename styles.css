@@ -1094,6 +1094,11 @@ input[type="number"]:focus,
   display: block;
   height: 100%;
   cursor: crosshair;
+  overscroll-behavior: contain;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   width: 100%;
 }
 
@@ -1231,6 +1236,34 @@ input[type="number"]:focus,
 .bar-fill {
   border-radius: 5px;
   height: 100%;
+}
+
+@media (pointer: coarse) {
+  button,
+  .select-control,
+  .manual-button {
+    min-height: 44px;
+  }
+
+  .icon-action {
+    min-width: 44px;
+  }
+
+  .tool-rail .tool-button {
+    height: 48px;
+    width: 48px;
+  }
+
+  .check-row input[type="checkbox"] {
+    height: 22px;
+    width: 22px;
+  }
+
+  .roi-item,
+  .measure-item,
+  .image-item {
+    min-height: 52px;
+  }
 }
 
 /* ---------- responsive ---------- */
