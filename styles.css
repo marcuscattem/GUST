@@ -1266,6 +1266,62 @@ input[type="number"]:focus,
   }
 }
 
+.app-shell.experimental-active { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#experimentalBar { padding: 6px 12px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 15; }
+#experimentalControls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+#experimentalControls summary { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; }
+#experimentalControls summary::-webkit-details-marker { display: none; }
+#experimentalControls details[open] summary, #experimentalButton[aria-pressed="true"] { background: var(--accent-soft); }
+.experimental-options {
+  position: fixed;
+  width: min(440px, calc(100vw - 16px));
+  max-height: 50vh;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 8px;
+  padding: 12px;
+  z-index: 1;
+}
+.experimental-options label { display: inline-flex; align-items: center; gap: 6px; margin: 5px 8px 5px 0; flex-wrap: wrap; }
+.experimental-options input[type="number"] { width: 76px; }
+.experimental-help {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--accent-ink);
+  cursor: help;
+}
+.action-help { margin-inline-end: 5px; }
+.experimental-tip {
+  display: none;
+  position: absolute;
+  z-index: 4;
+  top: 100%;
+  left: 0;
+  width: min(180px, 42vw);
+  padding: 6px;
+  background: var(--navy);
+  color: white;
+  border-radius: 6px;
+}
+#experimentalExports .experimental-tip { left: auto; right: 0; }
+.experimental-help:hover .experimental-tip, .experimental-help:focus .experimental-tip { display: block; }
+#experimentalStatus { margin-top: 6px; color: var(--muted-strong); }
+#experimentalExports { padding-top: 8px; }
+#experimentalResultsPanel { margin-top: 10px; }
+#experimentalResults { overflow: auto; }
+#experimentalResults canvas { max-width: 100%; height: auto; }
+#experimentalResults table { border-collapse: collapse; width: 100%; }
+#experimentalResults td, #experimentalResults th { padding: 5px; border-bottom: 1px solid var(--line); text-align: left; }
+.top-actions { flex-wrap: wrap; }
+.topbar { height: auto; padding-block: 8px; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1180px) {
   .workspace {

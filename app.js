@@ -1553,6 +1553,15 @@ async function parseDicomToCanvas(buffer) {
       modality: stringTag(tags, 0x0008, 0x0060),
       manufacturer: stringTag(tags, 0x0008, 0x0070),
       model: stringTag(tags, 0x0008, 0x1090),
+      acquisition: {
+        manufacturer: stringTag(tags, 0x0008, 0x0070),
+        device: stringTag(tags, 0x0008, 0x1090),
+        transducer: stringTag(tags, 0x0018, 0x5010),
+        depth: (() => {
+          const mm = Number(stringTag(tags, 0x0018, 0x5050));
+          return mm > 0 ? String(mm / 10) : "";
+        })(),
+      },
       patientName: formatDicomPersonName(stringTag(tags, 0x0010, 0x0010)),
       patientId: stringTag(tags, 0x0010, 0x0020),
       patientBirthDate: stringTag(tags, 0x0010, 0x0030),
@@ -3186,7 +3195,7 @@ function renderRoiQuickPanel() {
   els.roiQuickPanel.style.top = `${state.roiQuickPosition.y}px`;
   els.roiQuickPanel.classList.remove("hidden");
   els.roiQuickContent.innerHTML = `
-    <div class="quick-metric"><span>ROI</span><strong>${roi.label}</strong></div>
+    <div class="quick-metric"><span>ROI</span><strong>${xmlEscape(roi.label)}</strong></div>
     <div class="quick-metric"><span>${t("meanEi")}</span><strong>${formatNumber(roi.analysis.mean, 3)}</strong></div>
     ${summary
       .map(
@@ -3266,7 +3275,7 @@ function renderRoiList() {
       return `
         <button class="roi-item ${roi.id === state.selectedId ? "active" : ""}" data-roi-id="${roi.id}" type="button">
           <span class="roi-dot" style="background:${roi.color}"></span>
-          <span class="roi-name">${roi.label}</span>
+          <span class="roi-name">${xmlEscape(roi.label)}</span>
           <span class="roi-detail">${roi.type} · ${pixels} px · EI ${mean}${ignored}</span>
         </button>
       `;
