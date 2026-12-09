@@ -141,6 +141,7 @@ const i18n = {
     exportOptions: "Exportar",
     advanced: "Avançado",
     localEntropy: "Entropia local",
+    entropyMap: "Mapa sobre a imagem",
     anisotropy: "Anisotropia",
     scanPlane: "Plano",
     unspecifiedPlane: "Não informado",
@@ -258,6 +259,7 @@ const i18n = {
     exportOptions: "Export",
     advanced: "Advanced",
     localEntropy: "Local entropy",
+    entropyMap: "Map on image",
     anisotropy: "Anisotropy",
     scanPlane: "Scan plane",
     unspecifiedPlane: "Unspecified",
@@ -375,6 +377,7 @@ const i18n = {
     exportOptions: "Exportar",
     advanced: "Avanzado",
     localEntropy: "Entropía local",
+    entropyMap: "Mapa sobre la imagen",
     anisotropy: "Anisotropía",
     scanPlane: "Plano",
     unspecifiedPlane: "Sin especificar",
@@ -779,6 +782,8 @@ function updateCoordinateReadout(point = state.cursorImage) {
   els.cursorCoordinates.textContent = inside ? `X ${Math.floor(point.x)} Y ${Math.floor(point.y)}` : "X - Y -";
 }
 
+let drawAdvancedOverlay = () => {};
+
 function draw() {
   const rect = els.viewer.getBoundingClientRect();
   ctx.clearRect(0, 0, rect.width, rect.height);
@@ -790,6 +795,7 @@ function draw() {
   ctx.translate(state.view.x, state.view.y);
   ctx.scale(state.view.scale, state.view.scale);
   ctx.drawImage(state.image.canvas, 0, 0);
+  drawAdvancedOverlay();
   state.rois.filter((roi) => roi.id !== state.selectedId).forEach((roi) => drawRoi(roi));
   state.measurements.forEach((measurement) => {
     const selected = measurement.id === state.selectedMeasureId;

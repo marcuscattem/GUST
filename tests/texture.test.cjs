@@ -49,6 +49,20 @@ test("EI regression on four synthetic images with saved ROI geometry", () => {
   for (const [gray, roi, expected] of fixtures) assert.equal(fn(roi, { width: 4, height: 4, gray }).mean, expected);
 });
 
+test("optional local entropy map preserves the mask and numerical results", () => {
+  const input = {
+    pixels: Int16Array.from([0, -1, 255, 0]), width: 2, height: 2,
+    options: { ng: 256, local: true, localNg: 32, window: 9 },
+    summaryOnly: true,
+  };
+  const summary = analyze(input);
+  assert.equal(summary.local, undefined);
+  const mapped = analyze({ ...input, includeLocalMap: true });
+  assert.deepEqual(mapped.result, summary.result);
+  assert.ok(Number.isNaN(mapped.local[1]));
+  for (const i of [0, 2, 3]) near(mapped.local[i], summary.result.LENT_mean);
+});
+
 test("TAI on synthetic stripes, isotropic pattern and uniform image", () => {
   const sine = (v, period) => Math.sin(2 * Math.PI * v / period);
   for (const [pattern, expected] of [

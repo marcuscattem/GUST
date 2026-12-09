@@ -313,6 +313,24 @@ document.addEventListener('DOMContentLoaded', async function() {
     // createElement so they execute, awaiting onload for src scripts to
     // preserve ordering (React before ReactDOM before Babel before text/babel).
     const doc = new DOMParser().parseFromString(template, 'text/html');
+    const advancedGuide = doc.createElement('section');
+    advancedGuide.id = 'manual-avancado';
+    advancedGuide.setAttribute('aria-labelledby', 'manual-avancado-title');
+    advancedGuide.style.cssText = 'box-sizing:border-box;max-width:920px;margin:24px auto;padding:20px 24px;background:#f2f7f4;border:1px solid #dce7e0;border-radius:12px;color:#13241f;font:15px/1.6 system-ui,sans-serif;';
+    advancedGuide.innerHTML = `
+      <h2 id="manual-avancado-title" style="margin-top:0">Modo Avançado</h2>
+      <p>Ligue <strong>Avançado</strong> na barra principal. As chaves aparecem logo abaixo dela. Os cálculos acompanham as ROIs da imagem ativa e os números da ROI selecionada aparecem em <strong>Resultado</strong>.</p>
+      <ul>
+        <li><strong>GLCM</strong> calcula contraste, correlação, homogeneidade, entropia e energia a partir dos pares de pixels da ROI.</li>
+        <li><strong>Entropia local</strong> apresenta média e desvio-padrão em bits. O GUST usa uma janela de 9 × 9 pixels e 32 níveis de cinza.</li>
+        <li><strong>Anisotropia</strong> calcula o índice direcional da GLCM. Para obter também o TAI, escolha <strong>Longitudinal</strong> em <strong>Plano</strong> e confirme a escala da imagem.</li>
+        <li><strong>Mapa sobre a imagem</strong> mostra a entropia local em cores na ROI selecionada. Tons mais escuros e azulados indicam valores mais baixos e tons mais quentes indicam valores mais altos. O mapa acompanha a seleção e a edição da ROI, inclusive com a chave <strong>Entropia local</strong> desligada.</li>
+      </ul>
+      <h3>Exportar resultados avançados</h3>
+      <p>No menu <strong>Exportar</strong>, marque <strong>Avançado</strong> e escolha <strong>CSV</strong>, <strong>Excel</strong> ou <strong>JSON</strong>. Os arquivos incluem os valores das análises ligadas para as ROIs das imagens carregadas. Se apenas o mapa estiver ligado, entram os valores numéricos de entropia local. A sobreposição colorida fica no visualizador.</p>
+      <p>O CSV tem uma linha por ROI e usa ponto e vírgula entre colunas. No Excel, os valores entram em <strong>ROIs</strong> ou <strong>Avançado</strong>, com os parâmetros em uma aba separada. No JSON, os valores ficam dentro de cada ROI e os parâmetros acompanham o arquivo.</p>
+    `;
+    doc.body.prepend(advancedGuide);
     document.documentElement.replaceWith(doc.documentElement);
 
     // Resolve page-frame markers: mint this document's own blob for each

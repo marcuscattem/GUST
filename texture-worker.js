@@ -1,5 +1,5 @@
 /* All reductions use a fixed traversal order. Mask entries are gray values or -1. */
-function textureAnalysis({ pixels, width, height, options: o, tai, summaryOnly = false }) {
+function textureAnalysis({ pixels, width, height, options: o, tai, summaryOnly = false, includeLocalMap = false }) {
   const raw = new Float64Array(256);
   let n = 0, sum = 0;
   for (const g of pixels) if (g >= 0) { raw[g]++; n++; sum += g; }
@@ -133,7 +133,7 @@ function textureAnalysis({ pixels, width, height, options: o, tai, summaryOnly =
   }
   let local = null;
   if (o.local) {
-    if (!summaryOnly) local = new Float32Array(pixels.length).fill(NaN);
+    if (!summaryOnly || includeLocalMap) local = new Float32Array(pixels.length).fill(NaN);
     const radius = (o.window - 1) / 2;
     const counts = new Float64Array(o.localNg), values = new Float64Array(n);
     let at = 0;
@@ -205,7 +205,7 @@ function textureAnalysis({ pixels, width, height, options: o, tai, summaryOnly =
       TAI_valid: scores.length, TAI_excluded: excluded });
     for (const [k, v] of Object.entries(stats(Float64Array.from(scores)))) result["TAI_" + k] = v;
   }
-  return summaryOnly ? { result } : { result, histogram: raw, matrix, local };
+  return summaryOnly ? { result, ...(includeLocalMap ? { local } : {}) } : { result, histogram: raw, matrix, local };
 }
 
 if (typeof self !== "undefined" && typeof document === "undefined") self.onmessage = ({ data }) => {

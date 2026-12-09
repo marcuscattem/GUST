@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>GUST</title>
-    <link rel="stylesheet" href="./styles.css?v=20261209-avancado" />
+    <link rel="stylesheet" href="./styles.css?v=mapa-avancado-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -19,7 +19,7 @@
         <div class="top-actions">
           <output id="cursorCoordinates" class="coordinate-readout" aria-label="Coordenadas do cursor">X - Y -</output>
 
-          <a class="manual-button" href="./manual-gust.html" target="_blank" rel="noopener" title="Abrir manual">
+          <a class="manual-button" href="./manual-gust.html?v=mapa-avancado-1" target="_blank" rel="noopener" title="Abrir manual">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5z"/></svg>
             <span data-i18n="manual">Manual</span>
           </a>
@@ -146,6 +146,32 @@
         </div>
       </header>
 
+      <div id="advancedTools" class="advanced-tools" hidden>
+        <label class="analysis-switch">
+          <input id="advancedGlcm" type="checkbox" role="switch" />
+          <span>GLCM</span>
+        </label>
+        <label class="analysis-switch">
+          <input id="advancedEntropy" type="checkbox" role="switch" />
+          <span data-i18n="localEntropy">Entropia local</span>
+        </label>
+        <label class="analysis-switch">
+          <input id="advancedAnisotropy" type="checkbox" role="switch" />
+          <span data-i18n="anisotropy">Anisotropia</span>
+        </label>
+        <label class="analysis-switch">
+          <input id="advancedMap" type="checkbox" role="switch" />
+          <span data-i18n="entropyMap">Mapa sobre a imagem</span>
+        </label>
+        <label id="advancedPlaneField" class="advanced-plane" hidden>
+          <span data-i18n="scanPlane">Plano</span>
+          <select id="advancedPlane" class="select-control">
+            <option value="" data-i18n="unspecifiedPlane">Não informado</option>
+            <option value="longitudinal" data-i18n="longitudinalPlane">Longitudinal</option>
+            <option value="transversal" data-i18n="transversePlane">Transversal</option>
+          </select>
+        </label>
+      </div>
       <main class="workspace">
         <!-- Tool rail -->
         <nav class="tool-rail" aria-label="Ferramentas">
@@ -335,28 +361,6 @@
       </main>
 
       <footer class="app-footer">
-        <div id="advancedTools" class="advanced-tools" hidden>
-          <label class="analysis-switch">
-            <input id="advancedGlcm" type="checkbox" role="switch" />
-            <span>GLCM</span>
-          </label>
-          <label class="analysis-switch">
-            <input id="advancedEntropy" type="checkbox" role="switch" />
-            <span data-i18n="localEntropy">Entropia local</span>
-          </label>
-          <label class="analysis-switch">
-            <input id="advancedAnisotropy" type="checkbox" role="switch" />
-            <span data-i18n="anisotropy">Anisotropia</span>
-          </label>
-          <label id="advancedPlaneField" class="advanced-plane" hidden>
-            <span data-i18n="scanPlane">Plano</span>
-            <select id="advancedPlane" class="select-control">
-              <option value="" data-i18n="unspecifiedPlane">Não informado</option>
-              <option value="longitudinal" data-i18n="longitudinalPlane">Longitudinal</option>
-              <option value="transversal" data-i18n="transversePlane">Transversal</option>
-            </select>
-          </label>
-        </div>
         <div class="software-registration">
           <span>Registro do Software</span>
           <strong>BR512026004448-0</strong>
@@ -457,9 +461,9 @@
     </div>
 
     <script src="./vendor/jpeg-lossless-decoder-js-2.1.2.global.js"></script>
-    <script src="./app.js?v=20261209-avancado"></script>
-    <script src="./texture-worker.js?v=20261209-avancado"></script>
-    <script src="./advanced.js?v=20261209-avancado"></script>
+    <script src="./app.js?v=mapa-avancado-1"></script>
+    <script src="./texture-worker.js?v=mapa-avancado-1"></script>
+    <script src="./advanced.js?v=mapa-avancado-1"></script>
     <script>
       // Menus suspensos da barra superior (UI apenas — independente do app.js)
       (function () {

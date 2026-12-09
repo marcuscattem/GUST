@@ -4,6 +4,7 @@
   const glcm = document.querySelector("#advancedGlcm");
   const entropy = document.querySelector("#advancedEntropy");
   const anisotropy = document.querySelector("#advancedAnisotropy");
+  const mapSwitch = document.querySelector("#advancedMap");
   const planeField = document.querySelector("#advancedPlaneField");
   const plane = document.querySelector("#advancedPlane");
   const results = document.querySelector("#advancedResults");
@@ -20,9 +21,10 @@
   };
   let pending = false;
   let timer;
+  let overlay = null;
 
   function options() {
-    return { ...defaults, glcm: mode.checked && glcm.checked, local: mode.checked && entropy.checked,
+    return { ...defaults, glcm: mode.checked && glcm.checked, local: mode.checked && (entropy.checked || mapSwitch.checked),
       anis: mode.checked && anisotropy.checked };
   }
 
@@ -56,7 +58,7 @@
     return current?.analysis === roi.analysis && current?.key === cacheKey(image, settings) ? current : null;
   }
 
-  function inputFor(image, roi, settings) {
+  function inputFor(image, roi, settings, includeLocalMap) {
     const { x0, y0, x1, y1 } = boundsForRoi(roi, image.width, image.height);
     const width = x1 - x0 + 1, height = y1 - y0 + 1;
     const pixels = new Int16Array(width * height).fill(-1);
@@ -70,19 +72,19 @@
     }
     const box = taiSetup(image, settings);
     const tai = box ? { ...box, gray: image.gray, width: image.width, height: image.height, x: x0, y: y0 } : null;
-    return { pixels, width, height, options: settings, tai, summaryOnly: true };
+    return { pixels, width, height, options: settings, tai, summaryOnly: true, includeLocalMap };
   }
 
   function compute(data) {
     if (location.protocol === "file:" || typeof Worker === "undefined") {
-      return Promise.resolve().then(() => textureAnalysis(data).result);
+      return Promise.resolve().then(() => textureAnalysis(data));
     }
     return new Promise((resolve, reject) => {
-      const worker = new Worker("./texture-worker.js?v=20261209-avancado");
+      const worker = new Worker("./texture-worker.js?v=mapa-avancado-1");
       worker.onmessage = ({ data: answer }) => {
         worker.terminate();
         if (answer.error) reject(new Error(answer.error));
-        else resolve(answer.result);
+        else resolve(answer);
       };
       worker.onerror = (event) => {
         worker.terminate();
@@ -92,14 +94,52 @@
     });
   }
 
-  function calculate(image, roi, settings) {
+  function wantsMap(image, roi) {
+    return mode.checked && mapSwitch.checked && image === state.image && roi === selectedRoi();
+  }
+
+  function makeOverlay(image, roi, entry, input, local) {
+    const canvas = document.createElement("canvas");
+    canvas.width = input.width;
+    canvas.height = input.height;
+    const context = canvas.getContext("2d");
+    const pixels = context.createImageData(input.width, input.height);
+    const max = Math.log2(input.options.localNg);
+    for (let i = 0; i < local.length; i++) {
+      if (!Number.isFinite(local[i])) continue;
+      const v = Math.min(1, Math.max(0, local[i] / max));
+      pixels.data[i * 4] = Math.round(255 * v);
+      pixels.data[i * 4 + 1] = Math.round(215 * v ** 2);
+      pixels.data[i * 4 + 2] = Math.round(170 * (1 - v));
+      pixels.data[i * 4 + 3] = 165;
+    }
+    context.putImageData(pixels, 0, 0);
+    const { x0, y0 } = boundsForRoi(roi, image.width, image.height);
+    overlay = { roi, entry, canvas, x0, y0 };
+    draw();
+  }
+
+  drawAdvancedOverlay = () => {
+    if (!overlay || state.editing || !wantsMap(state.image, overlay.roi)) return;
+    if (lookup(state.image, overlay.roi, options()) !== overlay.entry) return;
+    ctx.drawImage(overlay.canvas, overlay.x0, overlay.y0);
+  };
+
+  function calculate(image, roi, settings, requestMap = false) {
     const previous = lookup(image, roi, settings);
-    if (previous && !previous.error) return previous.promise;
-    const entry = { analysis: roi.analysis, key: cacheKey(image, settings) };
+    if (previous && !previous.error && (!requestMap || overlay?.entry === previous ||
+      (previous.requestMap && !previous.values) || previous.emptyMap)) return previous.promise;
+    const entry = { analysis: roi.analysis, key: cacheKey(image, settings), requestMap };
     cache.set(roi, entry);
-    entry.promise = Promise.resolve().then(() => compute(inputFor(image, roi, settings))).then((values) => {
-      entry.values = values;
-      return values;
+    entry.promise = Promise.resolve().then(async () => {
+      const input = inputFor(image, roi, settings, requestMap);
+      const { result, local } = await compute(input);
+      entry.values = result;
+      entry.emptyMap = requestMap && !local;
+      if (local && wantsMap(image, roi) && lookup(image, roi, options()) === entry) {
+        makeOverlay(image, roi, entry, input, local);
+      }
+      return result;
     }).catch((error) => {
       entry.error = error;
       throw error;
@@ -130,7 +170,7 @@
     }
     const metrics = [
       ...(settings.glcm ? glcmMetrics : []),
-      ...(settings.local ? localMetrics : []),
+      ...(entropy.checked ? localMetrics : []),
       ...(settings.anis ? [["ANIS_CON", "anisotropy"], ["TAI_mean", "TAI"]] : []),
     ];
     for (const [key, label] of metrics) {
@@ -147,11 +187,14 @@
     const image = state.image;
     const selected = selectedRoi();
     const candidates = selected ? [selected, ...image.rois.filter((roi) => roi !== selected)] : image.rois;
-    const next = candidates.find((roi) => !lookup(image, roi, settings));
+    const next = candidates.find((roi) => {
+      const entry = lookup(image, roi, settings);
+      return !entry || (wantsMap(image, roi) && entry.values && !entry.error && !entry.emptyMap && overlay?.entry !== entry);
+    });
     if (!next) return;
     timer = setTimeout(async () => {
       pending = true;
-      try { await calculate(image, next, settings); }
+      try { await calculate(image, next, settings, wantsMap(image, next)); }
       catch (error) { console.error(error); }
       finally {
         pending = false;
@@ -164,6 +207,11 @@
   updateAdvancedUi = () => {
     const settings = options();
     tools.hidden = !mode.checked;
+    tools.parentElement.classList.toggle("with-advanced-tools", mode.checked);
+    if (overlay && !wantsMap(state.image, overlay.roi)) {
+      overlay = null;
+      draw();
+    }
     planeField.hidden = !settings.anis || !state.image;
     plane.value = state.image ? imagePlane(state.image) : "";
     els.exportAdvancedOption.disabled = !enabled(settings) || !allRois().length;
@@ -171,7 +219,7 @@
     schedule();
   };
 
-  for (const control of [mode, glcm, entropy, anisotropy]) {
+  for (const control of [mode, glcm, entropy, anisotropy, mapSwitch]) {
     control.addEventListener("change", () => {
       updateAdvancedUi();
       updateExportButtons();

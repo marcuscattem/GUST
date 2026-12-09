@@ -1309,6 +1309,12 @@ input[type="number"]:focus,
   gap: 8px;
 }
 .advanced-tools { gap: 6px 16px; justify-content: center; }
+.app-shell.with-advanced-tools { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#advancedTools {
+  padding: 4px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
 .advanced-tools[hidden], .advanced-plane[hidden], #advancedResults[hidden] { display: none; }
 .advanced-plane select { height: 28px; }
 .export-formats { display: flex; gap: 6px; margin-top: 8px; }
