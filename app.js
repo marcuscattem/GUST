@@ -3636,8 +3636,84 @@ function exportExcel(advanced) {
   if (els.exportHistogramOption.checked && allRois().length) sheets.push({ name: "Histograma", rows: buildHistogramRows() });
   if (els.exportMeasurementsOption.checked && allMeasurements().length) sheets.push({ name: "Medidas", rows: buildMeasurementRows() });
   if (!sheets.length) return;
+  sheets.unshift(buildSummarySheet(advanced));
   const blob = buildXlsx(sheets);
   downloadBlob(`${baseFileName()}_GUST.xlsx`, blob);
+}
+
+function buildSummarySheet(advanced) {
+  const items = allRois();
+  const measurements = allMeasurements();
+  const { hist, total, ignored } = aggregateHistogramAnalysis(items.map(({ roi }) => roi.analysis));
+  const { mean } = aggregateAnalysis(items.map(({ roi }) => roi));
+  const rows = [
+    [],
+    ["GUST | Resumo da análise"],
+    ["Resumo"],
+    [],
+    ["Imagens", state.images.length, "ROIs", items.length, "Medidas", measurements.length],
+    ["Pixels válidos", total, "Pixels ignorados", ignored, "EI média ponderada", summaryNumber(mean, 3)],
+  ];
+  const sectionRows = [];
+  const tableHeaders = [5];
+  const addTable = (title, header, data) => {
+    rows.push([], [title]);
+    sectionRows.push(rows.length);
+    rows.push(header);
+    tableHeaders.push(rows.length);
+    for (const row of data) rows.push(row);
+  };
+
+  let chart;
+  if (total) {
+    rows.push([], ["Histograma agregado das ROIs"], ["As frequências somam os pixels válidos de cada ROI."]);
+    sectionRows.push(8);
+    while (rows.length < 26) rows.push([]);
+    const bands = bandsForMode(state.bandMode);
+    chart = {
+      counts: hist,
+      colors: hist.map((_, level) => currentBandColor(bands.findIndex(({ start, end }) => level >= start && level <= end))),
+    };
+    addTable("Bandas de ecointensidade", ["Faixa de cinza", "Pixels", "Percentual (%)"],
+      bands.map((band) => {
+        const count = bandPixelCount(hist, band);
+        return [`${band.start}–${band.end}`, count, summaryNumber(100 * count / total, 2)];
+      }));
+  }
+  if (items.length) {
+    addTable("Ecointensidade por ROI", ["Imagem", "ROI", "Pixels válidos", "Ignorados", "EI média", "DP", "Mediana", "Mínimo", "Máximo"],
+      items.map(({ image, roi }) => {
+        const a = roi.analysis;
+        return [image.name, roi.label, a.total, a.ignored || 0, summaryNumber(a.total ? a.mean : null, 3),
+          summaryNumber(a.total ? a.sd : null, 3), a.total ? a.median : null, a.total ? a.min : null, a.total ? a.max : null];
+      }));
+  }
+  if (measurements.length) {
+    addTable("Medidas geométricas", ["Imagem", "Medida", "Tipo", "Valor", "Unidade", "Escala (mm/px)", "Origem da escala"],
+      measurements.map(({ image, measurement }) => {
+        const spacing = image.pixelSpacingMm || state.pixelSpacingMm;
+        const { value, unit } = measurementDisplay(measurement, spacing);
+        return [image.name, measurement.label, measurementTypeLabel(measurement.type),
+          summaryNumber(value, 6), unit, summaryNumber(spacing, 6), image.scaleSource];
+      }));
+  }
+  if (advanced) {
+    const highlight = {
+      GLCM_CON: "Contraste", GLCM_COR: "Correlação", GLCM_IDM: "Homogeneidade", GLCM_ENT: "Entropia GLCM (nats)",
+      GLCM_Energy: "Energia", LENT_mean: "Entropia local (bits)", LENT_sd: "DP local (bits)",
+      ANIS_CON: "Anisotropia", TAI_mean: "TAI",
+    };
+    const columns = advanced.columns.filter((key) => Object.prototype.hasOwnProperty.call(highlight, key));
+    addTable("Resultados avançados por ROI", ["Imagem", "ROI", ...columns.map((key) => highlight[key])],
+      items.map(({ image, roi }) => [
+        image.name, roi.label, ...columns.map((key) => summaryNumber(advanced.values.get(roi)?.[key], 6)),
+      ]));
+  }
+  return { name: "Resumo", rows, summary: { sectionRows, tableHeaders }, chart };
+}
+
+function summaryNumber(value, digits) {
+  return Number.isFinite(value) ? Number(value.toFixed(digits)) : null;
 }
 
 function buildAdvancedRows(advanced, [header, ...rows]) {
@@ -3846,6 +3922,8 @@ function roundForSheet(value, digits) {
 
 function buildXlsx(sheets) {
   const files = [];
+  const styled = sheets.some((sheet) => sheet.summary);
+  const chartIndex = sheets.findIndex((sheet) => sheet.chart) + 1;
   files.push({
     path: "[Content_Types].xml",
     content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -3853,6 +3931,8 @@ function buildXlsx(sheets) {
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+${styled ? '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' : ""}
+${chartIndex ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>' : ""}
 ${sheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}
 </Types>`,
   });
@@ -3867,6 +3947,7 @@ ${sheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}
     path: "xl/workbook.xml",
     content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<bookViews><workbookView activeTab="0"/></bookViews>
 <sheets>${sheets.map((sheet, index) => `<sheet name="${xmlEscape(sheet.name).slice(0, 31)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("")}</sheets>
 </workbook>`,
   });
@@ -3875,30 +3956,125 @@ ${sheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}
     content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 ${sheets.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join("")}
+${styled ? '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' : ""}
 </Relationships>`,
   });
   sheets.forEach((sheet, index) => {
-    files.push({ path: `xl/worksheets/sheet${index + 1}.xml`, content: sheetXml(sheet.rows) });
+    files.push({ path: `xl/worksheets/sheet${index + 1}.xml`, content: sheetXml(sheet.rows, sheet.summary, sheet.chart) });
   });
+  if (styled) files.push({ path: "xl/styles.xml", content: summaryStylesXml() });
+  if (chartIndex) files.push(...histogramChartParts(sheets[chartIndex - 1], chartIndex));
   return zipFiles(files);
 }
 
-function sheetXml(rows) {
+function sheetXml(rows, summary, chart) {
+  const displayRows = chart ? Array.from({ length: Math.max(rows.length, 257) }, (_, index) => {
+    const row = [...(rows[index] || [])];
+    if (index <= 256) {
+      row[12] = index ? index - 1 : "Nível de cinza";
+      row[13] = index ? chart.counts[index - 1] : "Pixels válidos";
+    }
+    return row;
+  }) : rows;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+${summary ? `<sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>
+<cols><col min="1" max="1" width="37" customWidth="1"/><col min="2" max="2" width="23" customWidth="1"/><col min="3" max="11" width="20" customWidth="1"/>${chart ? '<col min="13" max="14" width="18" customWidth="1" hidden="1"/>' : ""}</cols>` : ""}
 <sheetData>
-${rows
-  .map((row, rowIndex) => `<row r="${rowIndex + 1}">${row.map((cell, colIndex) => cellXml(cell, rowIndex + 1, colIndex)).join("")}</row>`)
+${displayRows
+  .map((row, index) => {
+    const n = index + 1;
+    if (!summary) return `<row r="${n}">${row.map((cell, c) => cellXml(cell, n, c)).join("")}</row>`;
+    const style = n === 2 ? 1 : summary.sectionRows.includes(n) ? 2 : summary.tableHeaders.includes(n) ? 3 : 0;
+    const filled = Array.from({ length: Math.max(row.length, style === 1 || style === 2 ? 11 : 0) }, (_, c) =>
+      cellXml(row[c], n, c, c < 11 ? style : 0));
+    return `<row r="${n}"${n === 2 ? ' ht="24" customHeight="1"' : ""}>${filled.join("")}</row>`;
+  })
   .join("")}
 </sheetData>
+${chart ? '<drawing r:id="rIdChart"/>' : ""}
 </worksheet>`;
 }
 
-function cellXml(value, rowIndex, colIndex) {
-  if (value === null || value === undefined || value === "") return "";
+function summaryStylesXml() {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="4">
+<font><sz val="10"/><name val="Calibri"/><color rgb="FF13241F"/></font>
+<font><b/><sz val="14"/><name val="Calibri"/><color rgb="FF143F36"/></font>
+<font><b/><sz val="10"/><name val="Calibri"/><color rgb="FFFFFFFF"/></font>
+<font><b/><sz val="10"/><name val="Calibri"/><color rgb="FF143F36"/></font>
+</fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF166457"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE8F3EF"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>
+<border><left/><right/><top/><bottom style="thin"><color rgb="FF91B9AA"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="4">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+<xf numFmtId="0" fontId="3" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+}
+
+function histogramChartParts(sheet, sheetIndex) {
+  const { counts, colors } = sheet.chart;
+  const ns = "http://schemas.openxmlformats.org";
+  const declarations = `xmlns:a="${ns}/drawingml/2006/main" xmlns:c="${ns}/drawingml/2006/chart" xmlns:r="${ns}/officeDocument/2006/relationships"`;
+  const ref = `'${xmlEscape(sheet.name)}'!`;
+  const points = counts.map((_, i) => {
+    const color = colors[i]?.replace(/^#/, "");
+    return `<c:dPt><c:idx val="${i}"/><c:spPr><a:solidFill><a:srgbClr val="${/^[0-9a-f]{6}$/i.test(color) ? color : "166457"}"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:dPt>`;
+  }).join("");
+  const numbers = (values) => `<c:numCache><c:formatCode>0</c:formatCode><c:ptCount val="${values.length}"/>${values.map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join("")}</c:numCache>`;
+  const title = (label) => `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr sz="1000"/><a:t>${label}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>`;
+  return [
+    {
+      path: `xl/worksheets/_rels/sheet${sheetIndex}.xml.rels`,
+      content: `<Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rIdChart" Type="${ns}/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`,
+    },
+    {
+      path: "xl/drawings/_rels/drawing1.xml.rels",
+      content: `<Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>`,
+    },
+    {
+      path: "xl/drawings/drawing1.xml",
+      content: `<xdr:wsDr xmlns:xdr="${ns}/drawingml/2006/spreadsheetDrawing" ${declarations}>
+<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>9</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+<xdr:to><xdr:col>6</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>26</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Histograma EI"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>
+<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${ns}/drawingml/2006/chart"><c:chart r:id="rId1"/></a:graphicData></a:graphic>
+</xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`,
+    },
+    {
+      path: "xl/charts/chart1.xml",
+      content: `<c:chartSpace ${declarations}><c:chart><c:autoTitleDeleted val="1"/><c:plotArea>
+<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>
+<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>Pixels válidos</c:v></c:tx>${points}
+<c:cat><c:numRef><c:f>${ref}$M$2:$M$257</c:f>${numbers(counts.map((_, i) => i))}</c:numRef></c:cat>
+<c:val><c:numRef><c:f>${ref}$N$2:$N$257</c:f>${numbers(counts)}</c:numRef></c:val></c:ser>
+<c:gapWidth val="0"/><c:axId val="100"/><c:axId val="200"/></c:barChart>
+<c:catAx><c:axId val="100"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:axPos val="b"/>
+${title("Nível de cinza (0–255)")}<c:tickLblPos val="nextTo"/><c:crossAx val="200"/><c:crosses val="autoZero"/>
+<c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:tickLblSkip val="25"/><c:tickMarkSkip val="25"/></c:catAx>
+<c:valAx><c:axId val="200"/><c:scaling><c:orientation val="minMax"/><c:min val="0"/></c:scaling><c:axPos val="l"/>
+<c:majorGridlines><c:spPr><a:ln><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>
+${title("Pixels válidos")}<c:numFmt formatCode="0" sourceLinked="0"/><c:tickLblPos val="nextTo"/>
+<c:crossAx val="100"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>
+</c:plotArea><c:plotVisOnly val="0"/><c:dispBlanksAs val="zero"/></c:chart></c:chartSpace>`,
+    },
+  ];
+}
+
+function cellXml(value, rowIndex, colIndex, style = 0) {
   const ref = `${columnName(colIndex + 1)}${rowIndex}`;
-  if (typeof value === "number" && Number.isFinite(value)) return `<c r="${ref}"><v>${value}</v></c>`;
-  return `<c r="${ref}" t="inlineStr"><is><t>${xmlEscape(String(value))}</t></is></c>`;
+  const attrs = `r="${ref}"${style ? ` s="${style}"` : ""}`;
+  if (value === null || value === undefined || value === "") return style ? `<c ${attrs}/>` : "";
+  if (typeof value === "number" && Number.isFinite(value)) return `<c ${attrs}><v>${value}</v></c>`;
+  return `<c ${attrs} t="inlineStr"><is><t>${xmlEscape(String(value))}</t></is></c>`;
 }
 
 function columnName(number) {
