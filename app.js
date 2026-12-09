@@ -9,6 +9,10 @@ const els = {
   undoButton: document.querySelector("#undoButton"),
   redoButton: document.querySelector("#redoButton"),
   exportExcelButton: document.querySelector("#exportExcelButton"),
+  exportCsvButton: document.querySelector("#exportCsvButton"),
+  exportJsonButton: document.querySelector("#exportJsonButton"),
+  exportAdvancedOption: document.querySelector("#exportAdvancedOption"),
+  exportStatus: document.querySelector("#exportStatus"),
   bandSettingsButton: document.querySelector("#bandSettingsButton"),
   bandSettingsPanel: document.querySelector("#bandSettingsPanel"),
   closeBandSettingsButton: document.querySelector("#closeBandSettingsButton"),
@@ -135,6 +139,24 @@ const i18n = {
     remainderBands: "Restante",
     exportExcel: "Excel",
     exportOptions: "Exportar",
+    advanced: "Avançado",
+    localEntropy: "Entropia local",
+    anisotropy: "Anisotropia",
+    scanPlane: "Plano",
+    unspecifiedPlane: "Não informado",
+    longitudinalPlane: "Longitudinal",
+    transversePlane: "Transversal",
+    calculatingAdvanced: "Calculando…",
+    advancedError: "Não foi possível calcular as análises avançadas.",
+    exportChanged: "Os dados ou as opções mudaram. Exporte novamente.",
+    advancedContrast: "Contraste GLCM",
+    advancedCorrelation: "Correlação GLCM",
+    advancedHomogeneity: "Homogeneidade GLCM",
+    advancedGlcmEntropy: "Entropia GLCM (nats)",
+    advancedEnergy: "Energia GLCM",
+    advancedLocalMean: "Entropia local média (bits)",
+    advancedLocalSd: "DP da entropia local (bits)",
+    advancedTaiHint: "TAI requer plano longitudinal e escala informada.",
     exportBands: "Bandas EI",
     exportRois: "ROIs",
     exportHistogram: "Histograma 0-255",
@@ -234,6 +256,24 @@ const i18n = {
     remainderBands: "Remainder",
     exportExcel: "Excel",
     exportOptions: "Export",
+    advanced: "Advanced",
+    localEntropy: "Local entropy",
+    anisotropy: "Anisotropy",
+    scanPlane: "Scan plane",
+    unspecifiedPlane: "Unspecified",
+    longitudinalPlane: "Longitudinal",
+    transversePlane: "Transverse",
+    calculatingAdvanced: "Calculating…",
+    advancedError: "Advanced analyses could not be calculated.",
+    exportChanged: "Data or options changed. Export again.",
+    advancedContrast: "GLCM contrast",
+    advancedCorrelation: "GLCM correlation",
+    advancedHomogeneity: "GLCM homogeneity",
+    advancedGlcmEntropy: "GLCM entropy (nats)",
+    advancedEnergy: "GLCM energy",
+    advancedLocalMean: "Mean local entropy (bits)",
+    advancedLocalSd: "Local entropy SD (bits)",
+    advancedTaiHint: "TAI requires a longitudinal plane and calibration.",
     exportBands: "EI bands",
     exportRois: "ROIs",
     exportHistogram: "Histogram 0-255",
@@ -333,6 +373,24 @@ const i18n = {
     remainderBands: "Restante",
     exportExcel: "Excel",
     exportOptions: "Exportar",
+    advanced: "Avanzado",
+    localEntropy: "Entropía local",
+    anisotropy: "Anisotropía",
+    scanPlane: "Plano",
+    unspecifiedPlane: "Sin especificar",
+    longitudinalPlane: "Longitudinal",
+    transversePlane: "Transversal",
+    calculatingAdvanced: "Calculando…",
+    advancedError: "No se pudieron calcular los análisis avanzados.",
+    exportChanged: "Los datos o las opciones cambiaron. Exporta de nuevo.",
+    advancedContrast: "Contraste GLCM",
+    advancedCorrelation: "Correlación GLCM",
+    advancedHomogeneity: "Homogeneidad GLCM",
+    advancedGlcmEntropy: "Entropía GLCM (nats)",
+    advancedEnergy: "Energía GLCM",
+    advancedLocalMean: "Entropía local media (bits)",
+    advancedLocalSd: "DE de la entropía local (bits)",
+    advancedTaiHint: "El TAI requiere un plano longitudinal y calibración.",
     exportBands: "Bandas EI",
     exportRois: "ROIs",
     exportHistogram: "Histograma 0-255",
@@ -2730,6 +2788,7 @@ function hasExcelExportData() {
     (els.exportBandsOption.checked && hasRois) ||
     (els.exportRoisOption.checked && hasRois) ||
     (els.exportHistogramOption.checked && hasRois) ||
+    (!els.exportAdvancedOption.disabled && els.exportAdvancedOption.checked && hasRois) ||
     (els.exportMeasurementsOption.checked && hasMeasures)
   );
 }
@@ -3054,13 +3113,14 @@ function dicomMetaSummary(image) {
   return parts.length ? ` · ${parts.join(" · ")}` : "";
 }
 
+let updateAdvancedUi = () => {};
+
 function updateUi() {
   applyTranslations();
   els.emptyState.classList.toggle("hidden", Boolean(state.image));
   els.imageMeta.textContent = state.image
     ? `${state.image.name} · ${state.image.width} x ${state.image.height}px · ${state.images.length} imagem(ns)${state.image.scaleSource ? ` · ${t("scaleAuto")} ${formatNumber(state.image.pixelSpacingMm, 4)} mm/px` : ""}${dicomMetaSummary(state.image)}`
     : `${t("noImageLoaded")} · GUST`;
-  els.exportExcelButton.disabled = !hasExcelExportData();
   els.deleteRoiButton.disabled = !selectedRoi();
   els.deleteMeasureButton.disabled = !selectedMeasurement();
   updateHistoryButtons();
@@ -3099,6 +3159,16 @@ function updateUi() {
   renderHistogram();
   renderBandBars();
   renderRoiQuickPanel();
+  updateAdvancedUi();
+  updateExportButtons();
+}
+
+let exportBusy = false;
+
+function updateExportButtons() {
+  els.exportExcelButton.disabled = exportBusy || !hasExcelExportData();
+  els.exportCsvButton.disabled = exportBusy || !allRois().length;
+  els.exportJsonButton.disabled = exportBusy || !state.images.length;
 }
 
 function renderImageList() {
@@ -3401,55 +3471,19 @@ function renderBandBars() {
     .join("");
 }
 
-function exportCsv() {
-  const header = [
-    "patient_id",
-    "patient_name",
-    "image",
-    "image_source",
-    "roi",
-    "type",
-    "total_pixels",
-    "ignored_pixels",
-    "mean_ei",
-    "median_ei",
-    "sd_ei",
-    "min_ei",
-    "max_ei",
-    "band",
-    "band_pixels",
-    "band_percent",
-  ];
-  const rows = [header];
-
-  allRois().forEach(({ image, roi }) => {
-    roi.analysis.bands.forEach((band) => {
-      rows.push([
-        patientIdForImage(image),
-        patientNameForImage(image),
-        image.name,
-        image.source,
-        roi.label,
-        roi.type,
-        roi.analysis.total,
-        roi.analysis.ignored || 0,
-        formatExportNumber(roi.analysis.mean, 3),
-        roi.analysis.median,
-        formatExportNumber(roi.analysis.sd, 3),
-        roi.analysis.min,
-        roi.analysis.max,
-        band.label,
-        band.pixels,
-        formatExportNumber(band.percent, 4),
-      ]);
-    });
-  });
-
+function exportCsv(advanced) {
+  const rows = advanced ? buildAdvancedRows(advanced, buildRoiRows()) : buildRoiRows();
   downloadText(
-    `${baseFileName()}_ei.csv`,
-    rows.map((row) => row.map(csvCell).join(",")).join("\n"),
+    `${baseFileName()}_rois.csv`,
+    "\ufeff" + rows.map((row) => row.map(roiCsvCell).join(";")).join("\r\n"),
     "text/csv;charset=utf-8",
   );
+}
+
+function roiCsvCell(value) {
+  let text = typeof value === "number" ? String(value).replace(".", state.decimalSeparator) : String(value ?? "");
+  if (typeof value === "string" && /^\s*[=+@-]/.test(text) && !/^-?\d+(?:[,.]\d+)?$/.test(text)) text = "'" + text;
+  return /[;"\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
 }
 
 function exportHistogramCsv() {
@@ -3539,7 +3573,7 @@ function exportMeasurementsCsv() {
   );
 }
 
-function exportJson() {
+function exportJson(advanced) {
   const payload = {
     images: state.images.map((image) => ({
       id: image.id,
@@ -3554,7 +3588,7 @@ function exportJson() {
       pixelSpacingYmm: image.pixelSpacingYmm,
       scaleSource: image.scaleSource,
       dicomMetadata: image.dicomMetadata,
-      rois: image.rois,
+      rois: advanced ? image.rois.map((roi) => ({ ...roi, advanced: advanced.values.get(roi) })) : image.rois,
       measurements: image.measurements.map((measurement) => ({
         ...measurement,
         value: measurementDisplay(measurement, image.pixelSpacingMm || state.pixelSpacingMm).value,
@@ -3574,18 +3608,72 @@ function exportJson() {
     },
     patient: aggregateAnalysis(allRois().map(({ roi }) => roi)),
   };
+  if (advanced) payload.advanced = advanced.parameters;
   downloadText(`${baseFileName()}_ei.json`, JSON.stringify(payload, null, 2), "application/json");
 }
 
-function exportExcel() {
+function exportExcel(advanced) {
   const sheets = [];
   if (els.exportBandsOption.checked && allRois().length) sheets.push({ name: "Bandas EI", rows: buildEiBandsRows() });
-  if (els.exportRoisOption.checked && allRois().length) sheets.push({ name: "ROIs", rows: buildRoiRows() });
+  if (els.exportRoisOption.checked && allRois().length) {
+    const rows = buildRoiRows();
+    sheets.push({ name: "ROIs", rows: advanced ? buildAdvancedRows(advanced, rows) : rows });
+  } else if (advanced) {
+    sheets.push({ name: "Avançado", rows: buildAdvancedRows(advanced, buildRoiRows()) });
+  }
+  if (advanced) {
+    sheets.push({ name: "Parâmetros avançados", rows: [
+      ["parameter", "value"],
+      ...Object.entries(advanced.parameters).map(([key, value]) => [key, Array.isArray(value) ? value.join("/") : value]),
+    ] });
+  }
   if (els.exportHistogramOption.checked && allRois().length) sheets.push({ name: "Histograma", rows: buildHistogramRows() });
   if (els.exportMeasurementsOption.checked && allMeasurements().length) sheets.push({ name: "Medidas", rows: buildMeasurementRows() });
   if (!sheets.length) return;
   const blob = buildXlsx(sheets);
   downloadBlob(`${baseFileName()}_GUST.xlsx`, blob);
+}
+
+function buildAdvancedRows(advanced, [header, ...rows]) {
+  const items = allRois();
+  return [
+    [...header, "image_id", "roi_id", ...advanced.columns],
+    ...rows.map((row, index) => {
+      const { image, roi } = items[index];
+      const values = advanced.values.get(roi);
+      return [...row, image.id, roi.id, ...advanced.columns.map((key) => values?.[key] ?? "")];
+    }),
+  ];
+}
+
+let collectAdvancedExport = async () => null;
+
+async function runExport(writeFile) {
+  if (exportBusy) return;
+  els.exportStatus.hidden = true;
+  if (els.exportAdvancedOption.disabled || !els.exportAdvancedOption.checked) {
+    writeFile();
+    return;
+  }
+  exportBusy = true;
+  updateExportButtons();
+  els.exportStatus.textContent = t("calculatingAdvanced");
+  els.exportStatus.hidden = false;
+  try {
+    const advanced = await collectAdvancedExport();
+    if (!advanced || !els.exportAdvancedOption.checked || els.exportAdvancedOption.disabled) {
+      els.exportStatus.textContent = t("exportChanged");
+      return;
+    }
+    writeFile(advanced);
+    els.exportStatus.hidden = true;
+  } catch (error) {
+    console.error(error);
+    els.exportStatus.textContent = t("advancedError");
+  } finally {
+    exportBusy = false;
+    updateExportButtons();
+  }
 }
 
 function patientIdForImage(image) {
@@ -4134,9 +4222,11 @@ els.deleteMeasureButton.addEventListener("click", () => {
 
 els.undoButton.addEventListener("click", undoLast);
 els.redoButton.addEventListener("click", redoLast);
-els.exportExcelButton.addEventListener("click", exportExcel);
-[els.exportBandsOption, els.exportRoisOption, els.exportHistogramOption, els.exportMeasurementsOption].forEach((input) => {
-  input.addEventListener("change", updateUi);
+els.exportExcelButton.addEventListener("click", () => runExport(exportExcel));
+els.exportCsvButton.addEventListener("click", () => runExport(exportCsv));
+els.exportJsonButton.addEventListener("click", () => runExport(exportJson));
+[els.exportBandsOption, els.exportRoisOption, els.exportHistogramOption, els.exportMeasurementsOption, els.exportAdvancedOption].forEach((input) => {
+  input.addEventListener("change", updateExportButtons);
 });
 
 els.applyTextAnnotationButton?.addEventListener("click", applyPendingTextAnnotation);

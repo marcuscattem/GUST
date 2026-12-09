@@ -1,10 +1,10 @@
 /* All reductions use a fixed traversal order. Mask entries are gray values or -1. */
-function textureAnalysis({ pixels, width, height, options: o, tai }) {
+function textureAnalysis({ pixels, width, height, options: o, tai, summaryOnly = false }) {
   const raw = new Float64Array(256);
   let n = 0, sum = 0;
   for (const g of pixels) if (g >= 0) { raw[g]++; n++; sum += g; }
   const result = { FO_count: n };
-  if (!n) return { result, histogram: raw };
+  if (!n) return summaryOnly ? { result } : { result, histogram: raw };
   const mean = sum / n;
   const min = raw.findIndex(Boolean);
   let max = 255;
@@ -133,7 +133,7 @@ function textureAnalysis({ pixels, width, height, options: o, tai }) {
   }
   let local = null;
   if (o.local) {
-    local = new Float32Array(pixels.length).fill(NaN);
+    if (!summaryOnly) local = new Float32Array(pixels.length).fill(NaN);
     const radius = (o.window - 1) / 2;
     const counts = new Float64Array(o.localNg), values = new Float64Array(n);
     let at = 0;
@@ -150,7 +150,11 @@ function textureAnalysis({ pixels, width, height, options: o, tai }) {
       for (let x = 0; x <= radius; x++) column(x, 1);
       for (let x = 0; x < width; x++) {
         const i = y * width + x;
-        if (pixels[i] >= 0) { const h = entropy(counts, total, Math.log2); local[i] = h; values[at++] = h; }
+        if (pixels[i] >= 0) {
+          const h = entropy(counts, total, Math.log2);
+          if (local) local[i] = h;
+          values[at++] = h;
+        }
         column(x - radius, -1); column(x + radius + 1, 1);
       }
     }
@@ -201,7 +205,7 @@ function textureAnalysis({ pixels, width, height, options: o, tai }) {
       TAI_valid: scores.length, TAI_excluded: excluded });
     for (const [k, v] of Object.entries(stats(Float64Array.from(scores)))) result["TAI_" + k] = v;
   }
-  return { result, histogram: raw, matrix, local };
+  return summaryOnly ? { result } : { result, histogram: raw, matrix, local };
 }
 
 if (typeof self !== "undefined" && typeof document === "undefined") self.onmessage = ({ data }) => {
